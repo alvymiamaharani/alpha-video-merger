@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  proctor-merge:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      # Opsional: Jika Anda ingin menggunakan hot-reloading saat development
+      - ./main.py:/app/main.py
+      - ./requirements.txt:/app/requirements.txt
+    restart: unless-stopped
