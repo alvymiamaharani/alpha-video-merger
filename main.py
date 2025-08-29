@@ -1,4 +1,4 @@
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI, BackgroundTasks, HTTPException
 from pydantic import BaseModel
 import boto3
 import os
@@ -6,6 +6,7 @@ import tempfile
 from moviepy import ImageSequenceClip
 from botocore.client import Config
 import logging
+import requests
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -88,3 +89,46 @@ def merge_video(req: MergeRequest, background_tasks: BackgroundTasks):
     """
     background_tasks.add_task(process_merge, req.room_name)
     return {"message": "Merge process started in the background"}
+
+
+# Definisikan model data untuk permintaan POST
+class NotificationData(BaseModel):
+    message: str
+
+
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "alphaadmin")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "alphaadmin")
+
+
+@app.post("/send-notification")
+def send_telegram_notification(data: NotificationData):
+    """
+    Endpoint untuk mengirim notifikasi ke Telegram.
+    Menerima data JSON dengan kunci 'message'.
+    """
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        raise HTTPException(
+            status_code=500, detail="Token atau Chat ID tidak disetel")
+
+    # URL API Telegram untuk mengirim pesan
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+
+    # Payload untuk permintaan POST
+    payload = {
+        'chat_id': TELEGRAM_CHAT_ID,
+        'text': data.message,
+    }
+
+    try:
+        # Kirim permintaan POST ke API Telegram
+        response = requests.post(url, json=payload)
+        response.raise_for_status()  # Angkat pengecualian jika respons tidak berhasil
+
+        # Kembalikan respons sukses
+        return {"status": "success", "message": "Notifikasi berhasil dikirim!"}
+
+    except Exception as e:
+        # Tangani kesalahan jika permintaan gagal
+        print(f"Error mengirim notifikasi: {e}")
+        raise HTTPException(
+            status_code=500, detail="Gagal mengirim notifikasi ke Telegram.")
